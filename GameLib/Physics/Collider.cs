@@ -10,7 +10,10 @@ namespace GameLib.Physics;
 public abstract class Collider : Component
 {
     public RigidBody RigidBody { get; private set; }
+    public float Elasticity = 1f;
     public Action<Collider> Collided;
+
+    public abstract (float MinX, float MinY, float MaxX, float MaxY) GetAABB();
     
     public void TriggerCollisionWith(Collider other) => Collided?.Invoke(other);
     
