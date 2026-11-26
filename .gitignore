@@ -1,0 +1,5 @@
+Material/
+**/bin/
+**/obj/
+.idea/
+.vs/
