@@ -51,6 +51,9 @@ public static class CollisionDetection
                 var second = sorted[j];
                 if (second.Bounds.MinX > first.Bounds.MaxX)
                     break;
+                
+                if (!first.Collider.CanCollideWith(second.Collider))
+                    continue;
 
                 if (first.Bounds.MinY <= second.Bounds.MaxY && second.Bounds.MinY <= first.Bounds.MaxY)
                     pairs.Add((first.Collider, second.Collider));
