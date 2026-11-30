@@ -63,5 +63,6 @@ public class BallCannonController(GameObject.Template ballTemplate) : Controller
         var shootMagnitude = MathHelper.Lerp(20, 100, _inputStrength);
         var rigidBody = obj.GetComponent<RigidBody>(); 
         // Todo: Add an impulse to the rigidBody in shootDirection with the shootMagnitude
+        rigidBody.AddImpulse(shootDirection * shootMagnitude);
     }
 }

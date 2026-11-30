@@ -70,15 +70,21 @@ public class LevelEnvironment
             new SpriteRenderer.Builder(_content.Load<Texture2D>("Environment/blue_circle")).WithScale(SpriteScale).Build(),
             new BounceBallCollisionEffect(_content.Load<Texture2D>("Environment/yellow_circle")),
             // Todo: Add a circle collider with a radius of 20 and an elasticity of 2f
+            new CircleCollider(20f) { Elasticity = 2f },
         ]);
         _triangleTemplate = new GameObject.Template([
             new SpriteRenderer.Builder(_content.Load<Texture2D>("Environment/triangle")).Build(),
             // Todo: Add a Triangle collider with the three points (-60, 37), (60, 37), (0, -37) (relative to the center)
             // Reminder: The y-Axis in MonoGame points down
+            new TriangleCollider(
+            new System.Numerics.Vector2(-60, 37),
+            new System.Numerics.Vector2(60, 37),
+            new System.Numerics.Vector2(0, -37)),
         ]);
         _transparentBlockTemplate = new GameObject.Template([
             new SpriteRenderer.Builder(_content.Load<Texture2D>("Environment/yellow_square")).WithScale(1.5f).WithColor(new Color(1, 1, 1, 0.2f)).Build(),
             // Todo: Add a Box collider with width and height of 120, this collider should not collide with layer 2
+            new BoxCollider(120f, 120f) { CollisionMask = 0b1111_1101 },
         ]);
     }
 
@@ -105,6 +111,7 @@ public class LevelEnvironment
         var colliderHeight = TileSize * height - 1;
         var colliderWidth = TileSize * width - 1;
         // Todo: Create a boxCollider and add it to the list "components"
+        components.Add(new BoxCollider(colliderWidth, colliderHeight));
         return new GameObject.Template(components);
     }
 }
