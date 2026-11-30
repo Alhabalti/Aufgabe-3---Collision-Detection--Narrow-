@@ -4,20 +4,24 @@ namespace GameLib.Physics;
 
 public static class CollisionSolver
 {
-    public static void Resolve(Collider incident, Collider reference)
+    // حل التصادم باستخدام Contact من الـ Narrow Phase وحساب دفعة الارتداد (لجسم واحد أو جسمين متحركين)
+    public static void Resolve(Contact contact)
     {
+        var incident = contact.Incident;
+        var reference = contact.Reference;
+        var normal = contact.Normal;
         var incidentBody = incident.RigidBody;
         var referenceBody = reference.RigidBody;
         if (incidentBody == null && referenceBody == null)
-            return;
+           return;
 
-        var incidentBounds = incident.GetAABB();
-        var referenceBounds = reference.GetAABB();
-        var normal = CollisionDetection.GetAABBContactNormal(
-            new Vector2(incidentBounds.MinX, incidentBounds.MinY),
-            new Vector2(referenceBounds.MinX, referenceBounds.MinY),
-            new Vector2(incidentBounds.MaxX, incidentBounds.MaxY),
-            new Vector2(referenceBounds.MaxX, referenceBounds.MaxY));
+        //var incidentBounds = incident.GetAABB();
+        //var referenceBounds = reference.GetAABB();
+        //var normal = CollisionDetection.GetAABBContactNormal(
+        //    new Vector2(incidentBounds.MinX, incidentBounds.MinY),
+        //    new Vector2(referenceBounds.MinX, referenceBounds.MinY),
+        //    new Vector2(incidentBounds.MaxX, incidentBounds.MaxY),
+        //    new Vector2(referenceBounds.MaxX, referenceBounds.MaxY));
 
         var separatingVelocity = CalculateSeparatingVelocity(incident, reference, normal);
         if (separatingVelocity >= 0f)

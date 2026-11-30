@@ -24,9 +24,13 @@ public class PhysicsWorld()
             body.Update(deltaTime);
         }
 
+        // فحص الأزواج المرشحة بالـ Narrow Phase ثم حل التصادم الحقيقي فقط
         foreach (var (first, second) in CollisionDetection.SortAndSweep(ActiveColliders))
         {
-            CollisionSolver.Resolve(first, second);
+            var contact = CollisionDetection.CheckCollision(first, second);
+            if (contact.HasValue)
+            CollisionSolver.Resolve(contact.Value);
+            // CollisionSolver.Resolve(first, second);
         }
     }
 }
