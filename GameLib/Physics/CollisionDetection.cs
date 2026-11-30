@@ -5,11 +5,50 @@ using Microsoft.Xna.Framework;
 
 namespace GameLib.Physics;
 
+public readonly record struct Contact(Collider Incident, Collider Reference, Vector2 Normal, float Depth);
+
 /// <summary>
 /// Detects Collisions amongst a set of Colliders
 /// </summary>
 public static class CollisionDetection
 {
+    public static Contact? CheckCollision(Collider first, Collider second)
+    {
+        return (first, second) switch
+        {
+            (CircleCollider circleA, CircleCollider circleB) => CheckCircleToCircle(circleA, circleB),
+            (PolygonCollider polyA, PolygonCollider polyB) => CheckPolygonToPolygon(polyA, polyB),
+            (CircleCollider circle, PolygonCollider polygon) => CheckCircleToPolygon(circle, polygon),
+            (PolygonCollider polygon, CircleCollider circle) => CheckCircleToPolygon(circle, polygon),
+            _ => null
+        };
+    }
+
+    private static Contact? CheckCircleToCircle(CircleCollider circleA, CircleCollider circleB)
+    {
+        var diff = circleB.GameObject.Position - circleA.GameObject.Position;
+        var distance = diff.Length();
+        var radiusA = circleA.Radius * MathF.Abs(circleA.GameObject.Scale);
+        var radiusB = circleB.Radius * MathF.Abs(circleB.GameObject.Scale);
+        var radiusSum = radiusA + radiusB;
+
+        if (distance >= radiusSum)
+            return null;
+
+        var normal = distance > 0f ? diff / distance : Vector2.UnitY; // Normalize
+        var depth = radiusSum - distance;
+        return new Contact(circleB, circleA, normal, depth);
+    }
+
+    private static Contact? CheckPolygonToPolygon(PolygonCollider polyA, PolygonCollider polyB)
+    {
+        return null;
+    }
+
+    private static Contact? CheckCircleToPolygon(CircleCollider circle, PolygonCollider polygon)
+    {
+        return null;
+    }
     public static void DetectCollisions(List<Collider> colliders)
     {
         for (var i = 0; i < colliders.Count; i++)
