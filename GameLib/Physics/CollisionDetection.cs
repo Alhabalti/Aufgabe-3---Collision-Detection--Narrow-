@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 
 namespace GameLib.Physics;
 
+// نتيجة التصادم (الجسمين + الـ Normal + عمق الاختراق)
 public readonly record struct Contact(Collider Incident, Collider Reference, Vector2 Normal, float Depth);
 
 /// <summary>
@@ -12,6 +13,7 @@ public readonly record struct Contact(Collider Incident, Collider Reference, Vec
 /// </summary>
 public static class CollisionDetection
 {
+    // ١. موزّع الـ Narrow Phase حسب نوع المصادمين
     public static Contact? CheckCollision(Collider first, Collider second)
     {
         return (first, second) switch
@@ -24,6 +26,7 @@ public static class CollisionDetection
         };
     }
 
+    // ٢. فحص دائرة مع دائرة
     private static Contact? CheckCircleToCircle(CircleCollider circleA, CircleCollider circleB)
     {
         var diff = circleB.GameObject.Position - circleA.GameObject.Position;
@@ -40,15 +43,129 @@ public static class CollisionDetection
         return new Contact(circleB, circleA, normal, depth);
     }
 
+    // ٣. فحص مضلع مع مضلع (SAT)
     private static Contact? CheckPolygonToPolygon(PolygonCollider polyA, PolygonCollider polyB)
     {
-        return null;
+        var contactA = FindMinSeparation(polyA, polyB);
+        if (contactA == null)
+            return null;
+
+        var contactB = FindMinSeparation(polyB, polyA);
+        if (contactB == null)
+            return null;
+
+        return contactA.Value.Depth <= contactB.Value.Depth ? contactA : contactB;
     }
 
+    // ٤. فحص حواف reference ضد زوايا incident (SAT)
+    private static Contact? FindMinSeparation(PolygonCollider reference, PolygonCollider incident)
+    {
+        var edges = reference.GetEdges();
+        var incCorners = incident.GetCorners();
+        var minDepth = float.MaxValue;
+        var bestNormal = System.Numerics.Vector2.Zero;
+
+        foreach (var edge in edges)
+        {
+            var maxRef = System.Numerics.Vector2.Dot(edge.Start, edge.Normal);
+            var minInc = float.MaxValue;
+            foreach (var corner in incCorners)
+            {
+                var proj = System.Numerics.Vector2.Dot(corner, edge.Normal);
+                if (proj < minInc)
+                    minInc = proj;
+            }
+
+            var depth = maxRef - minInc;
+            if (depth < 0f)
+                return null; // إذا طلع سالب يعني في فراغ
+
+            if (depth < minDepth) // إذا التداخل أصغر من أصغر تداخل لقيناه قبل، بنحفظه مع الـ Normal تبعه
+            {
+                minDepth = depth;
+                bestNormal = edge.Normal;
+            }
+        }
+
+        return new Contact(incident, reference, new Vector2(bestNormal.X, bestNormal.Y), minDepth);
+    }
+
+    // ٥. فحص دائرة مع مضلع (SAT)
     private static Contact? CheckCircleToPolygon(CircleCollider circle, PolygonCollider polygon)
     {
-        return null;
+        var circleCenter = new System.Numerics.Vector2(circle.GameObject.Position.X, circle.GameObject.Position.Y);
+        var radius = circle.Radius * MathF.Abs(circle.GameObject.Scale);
+        var edges = polygon.GetEdges();
+        var corners = polygon.GetCorners();
+
+        var minDepth = float.MaxValue;
+        var bestNormal = System.Numerics.Vector2.Zero;
+        Collider bestRef = polygon;
+        Collider bestInc = circle;
+
+        // ٥.١ فحص حواف المضلع (ref = المضلع، inc = الدائرة)
+        foreach (var edge in edges)
+        {
+            var maxRef = System.Numerics.Vector2.Dot(edge.Start, edge.Normal);
+            var minInc = System.Numerics.Vector2.Dot(circleCenter, edge.Normal) - radius;
+
+            var depth = maxRef - minInc;
+            if (depth < 0f)
+                return null;
+
+            if (depth < minDepth)
+            {
+                minDepth = depth;
+                bestNormal = edge.Normal;
+                bestRef = polygon;
+                bestInc = circle;
+            }
+        }
+
+        // ٥.٢ إيجاد أقرب زاوية في المضلع لمركز الدائرة
+        var closestCorner = corners[0];
+        var closestDistSq = System.Numerics.Vector2.DistanceSquared(circleCenter, closestCorner);
+        for (var i = 1; i < corners.Count; i++)
+        {
+            var distSq = System.Numerics.Vector2.DistanceSquared(circleCenter, corners[i]);
+            if (distSq < closestDistSq)
+            {
+                closestDistSq = distSq;
+                closestCorner = corners[i];
+            }
+        }
+        // ٥.٣ فحص محور الدائرة نحو أقرب زاوية (ref = الدائرة، inc = المضلع)
+        var toCorner = closestCorner - circleCenter;
+        if (toCorner.LengthSquared() > 0f)
+        {
+            var circleNormal = System.Numerics.Vector2.Normalize(toCorner);
+            var maxRef = System.Numerics.Vector2.Dot(circleCenter, circleNormal) + radius;
+
+            var minInc = float.MaxValue;
+            foreach (var corner in corners)
+            {
+                var proj = System.Numerics.Vector2.Dot(corner, circleNormal);
+                if (proj < minInc)
+                    minInc = proj;
+            }
+
+            var depth = maxRef - minInc;
+            if (depth < 0f)
+                return null;
+
+            if (depth < minDepth)
+            {
+                minDepth = depth;
+                bestNormal = circleNormal;
+                bestRef = circle;
+                bestInc = polygon;
+            }
+        }
+
+        return new Contact(bestInc, bestRef, new Vector2(bestNormal.X, bestNormal.Y), minDepth);
     }
+
+    // ٦. كشف الدوائر البسيط (من الوظيفة الأولى)
     public static void DetectCollisions(List<Collider> colliders)
     {
         for (var i = 0; i < colliders.Count; i++)
@@ -74,6 +191,7 @@ public static class CollisionDetection
         }
     }
 
+    // ٧. المرحلة الواسعة Broad Phase (Sort & Sweep + فحص الـ Layer/Mask)
     public static List<(Collider First, Collider Second)> SortAndSweep(IEnumerable<Collider> colliders)
     {
         var sorted = colliders
@@ -102,6 +220,7 @@ public static class CollisionDetection
         return pairs;
     }
 
+    // ٨. حساب الـ Normal لصناديق AABB (من الوظيفة الثانية)
     /// <summary>
     /// Returns the normal of the collision point of two colliding AABBs. Check beforehand that the boxes actually
     /// collide. If they don't an exception will be thrown.
